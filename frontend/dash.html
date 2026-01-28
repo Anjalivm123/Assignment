@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>CSV Viewer</title>
+</head>
+<body>
+
+<h2>Upload CSV File</h2>
+
+<input type="file" id="fileInput" accept=".csv">
+<button onclick="sendCSV()">Submit</button>
+
+<hr>
+
+<h3>Dataset Preview</h3>
+<div id="tableArea"></div>
+
+<hr>
+
+<h3>Column Analysis</h3>
+<select id="columnDropdown"></select>
+<button onclick="fetchStats()">Analyze</button>
+
+<pre id="statsArea"></pre>
+
+<script>
+let activeDataset = null;
+let columnList = [];
+
+async function sendCSV() {
+    const input = document.getElementById("fileInput");
+    const selectedFile = input.files[0];
+
+    if (!selectedFile) {
+        alert("CSV file required");
+        return;
+    }
+
+    const payload = new FormData();
+    payload.append("file", selectedFile);
+
+    const res = await fetch("http://127.0.0.1:8000/api/upload", {
+        method: "POST",
+        body: payload
+    });
+
+    const json = await res.json();
+    activeDataset = json.dataset_id;
+    columnList = Object.keys(json.columns);
+
+    updateDropdown();
+    renderTable();
+}
+
+function updateDropdown() {
+    const dropdown = document.getElementById("columnDropdown");
+    dropdown.innerHTML = "";
+
+    columnList.forEach(name => {
+        const opt = document.createElement("option");
+        opt.value = name;
+        opt.textContent = name;
+        dropdown.appendChild(opt);
+    });
+}
+
+async function renderTable() {
+    const res = await fetch(
+        `http://127.0.0.1:8000/api/dataset/${activeDataset}/table`
+    );
+    const data = await res.json();
+
+    let tableHTML = "<table border='1'><tr>";
+
+    data.columns.forEach(col => {
+        tableHTML += `<th>${col}</th>`;
+    });
+    tableHTML += "</tr>";
+
+    data.rows.forEach(row => {
+        tableHTML += "<tr>";
+        data.columns.forEach(col => {
+            tableHTML += `<td>${row[col]}</td>`;
+        });
+        tableHTML += "</tr>";
+    });
+
+    tableHTML += "</table>";
+    document.getElementById("tableArea").innerHTML = tableHTML;
+}
+
+async function fetchStats() {
+    const selectedColumn = document.getElementById("columnDropdown").value;
+
+    const res = await fetch(
+        `http://127.0.0.1:8000/api/dataset/${activeDataset}/column/${selectedColumn}/stats`
+    );
+
+    const stats = await res.json();
+    document.getElementById("statsArea").textContent =
+        JSON.stringify(stats, null, 2);
+}
+</script>
+
+</body>
+</html>
